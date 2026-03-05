@@ -1,0 +1,105 @@
+export const STORAGE_KEY_ENABLED = "grab_enabled";
+
+export const ACTIVATION_KEY = "Alt";
+
+export const ELEMENT_DETECTION_THROTTLE_MS = 32;
+export const ELEMENT_POSITION_CACHE_DISTANCE_THRESHOLD_PX = 2;
+export const POINTER_EVENTS_RESUME_DEBOUNCE_MS = 100;
+export const VISIBILITY_CACHE_TTL_MS = 50;
+export const VIEWPORT_COVERAGE_THRESHOLD = 0.9;
+export const OVERLAY_Z_INDEX_THRESHOLD = 1000;
+export const DEV_TOOLS_OVERLAY_Z_INDEX_THRESHOLD = 2147483600;
+
+export const HIGHLIGHT_BORDER_COLOR = "rgba(210, 57, 192, 0.6)";
+export const HIGHLIGHT_FILL_COLOR = "rgba(210, 57, 192, 0.08)";
+export const HIGHLIGHT_Z_INDEX = 2147483645;
+
+export const STATE_QUERY_TIMEOUT_MS = 500;
+
+export const RELEVANT_CSS_PROPERTIES = new Set([
+  "display",
+  "position",
+  "top",
+  "right",
+  "bottom",
+  "left",
+  "z-index",
+  "overflow",
+  "overflow-x",
+  "overflow-y",
+  "width",
+  "height",
+  "min-width",
+  "min-height",
+  "max-width",
+  "max-height",
+  "margin-top",
+  "margin-right",
+  "margin-bottom",
+  "margin-left",
+  "padding-top",
+  "padding-right",
+  "padding-bottom",
+  "padding-left",
+  "flex-direction",
+  "flex-wrap",
+  "justify-content",
+  "align-items",
+  "align-self",
+  "align-content",
+  "flex-grow",
+  "flex-shrink",
+  "flex-basis",
+  "order",
+  "gap",
+  "row-gap",
+  "column-gap",
+  "grid-template-columns",
+  "grid-template-rows",
+  "grid-template-areas",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "font-style",
+  "line-height",
+  "letter-spacing",
+  "text-align",
+  "text-decoration-line",
+  "text-decoration-style",
+  "text-transform",
+  "text-overflow",
+  "text-shadow",
+  "white-space",
+  "word-break",
+  "overflow-wrap",
+  "vertical-align",
+  "color",
+  "background-color",
+  "background-image",
+  "background-position",
+  "background-size",
+  "background-repeat",
+  "border-top-width",
+  "border-right-width",
+  "border-bottom-width",
+  "border-left-width",
+  "border-top-style",
+  "border-right-style",
+  "border-bottom-style",
+  "border-left-style",
+  "border-top-color",
+  "border-right-color",
+  "border-bottom-color",
+  "border-left-color",
+  "border-top-left-radius",
+  "border-top-right-radius",
+  "border-bottom-left-radius",
+  "border-bottom-right-radius",
+  "box-shadow",
+  "opacity",
+  "transform",
+  "filter",
+  "backdrop-filter",
+  "object-fit",
+  "object-position",
+]);
