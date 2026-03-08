@@ -36,7 +36,7 @@ let overlayElement: HTMLDivElement | null = null;
 const ensureOverlay = (): HTMLDivElement => {
   if (overlayElement) return overlayElement;
   overlayElement = document.createElement("div");
-  overlayElement.setAttribute("data-grab", "");
+  overlayElement.setAttribute("data-ui-context", "");
   overlayElement.style.cssText = [
     "position: fixed",
     "pointer-events: none",
@@ -74,7 +74,7 @@ const copyToClipboard = (text: string): boolean => {
   const textarea = document.createElement("textarea");
   textarea.value = text;
   textarea.style.cssText = "position:fixed;left:-9999px;";
-  textarea.setAttribute("data-grab", "");
+  textarea.setAttribute("data-ui-context", "");
   document.body.appendChild(textarea);
   textarea.select();
   try {
@@ -88,12 +88,73 @@ const copyToClipboard = (text: string): boolean => {
 // Context builders
 // ---------------------------------------------------------------------------
 
-const buildPrompt = (element: Element): string => {
+const getElementDescription = (element: Element): string => {
+  const tag = element.tagName.toLowerCase();
+  const id = element.id ? `#${element.id}` : "";
+  const classes = element.getAttribute("class")?.trim().split(/\s+/).map((c) => `.${c}`).join("") ?? "";
+  const role = element.getAttribute("role");
+  const ariaLabel = element.getAttribute("aria-label");
+
+  let descriptor = `${tag}${id}${classes}`;
+  if (role) descriptor += ` [role="${role}"]`;
+  if (ariaLabel) descriptor += ` [aria-label="${ariaLabel}"]`;
+  return descriptor;
+};
+
+const buildPrompt = (element: Element, userRequest: string): string => {
   const pageUrl = window.location.href;
   const html = element.outerHTML;
   const css = extractElementCss(element);
-  const cssSection = css ? `\n\n${css}` : "";
-  return `Page: ${pageUrl}\n\n---\n\n${html}${cssSection}`;
+
+  const lines: string[] = [];
+
+  // Task
+  lines.push(`## Task`);
+  lines.push(userRequest);
+  lines.push(``);
+
+  // Context
+  lines.push(`## Context`);
+  lines.push(`- **Page:** ${pageUrl}`);
+  lines.push(`- **Element:** \`${getElementDescription(element)}\``);
+  lines.push(``);
+
+  // Element HTML
+  lines.push(`## Element HTML`);
+  lines.push("```html");
+  lines.push(html);
+  lines.push("```");
+
+  // Computed styles (only if there are any)
+  if (css) {
+    const classLine = css.split("\n").find((l) => l.startsWith("className:"));
+    const cssBody = css
+      .split("\n")
+      .filter((l) => !l.startsWith("className:"))
+      .join("\n")
+      .trim();
+
+    lines.push(``);
+    lines.push(`## Computed styles (non-browser-default)`);
+    if (classLine) lines.push(`> ${classLine}`);
+    if (cssBody) {
+      lines.push("```css");
+      lines.push(cssBody);
+      lines.push("```");
+    }
+  }
+
+  // Instructions for the agent
+  lines.push(``);
+  lines.push(`## Instructions`);
+  lines.push(`- The HTML above is a **static snapshot** of a single DOM node — it is not the full page source. Analyze the surrounding context (parent elements, sibling components, design system patterns visible on the page) to infer conventions before making changes.`);
+  lines.push(`- Apply changes **only** to the element identified above.`);
+  lines.push(`- Preserve all existing functional behavior.`);
+  lines.push(`- Do not modify any other elements on the page.`);
+  lines.push(`- If the project uses utility classes (Tailwind, etc.), prefer them over inline styles.`);
+  lines.push(`- Reply with the changed code only, no explanations.`);
+
+  return lines.join("\n");
 };
 
 const buildHtml = (element: Element): string => element.outerHTML;
@@ -116,6 +177,169 @@ const flashOverlay = (success: boolean): void => {
       overlayElement.style.background = HIGHLIGHT_FILL_COLOR;
     }
   }, 600);
+};
+
+// ---------------------------------------------------------------------------
+// Inline prompt box (anchored near the selected element)
+// ---------------------------------------------------------------------------
+
+const PROMPT_BOX_Z = HIGHLIGHT_Z_INDEX + 20;
+
+const PROMPT_BOX_STYLES = `
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :host{all:initial}
+  .grab-prompt{
+    position:fixed;
+    background:#18181b;
+    border:1px solid rgba(255,255,255,0.12);
+    border-radius:10px;
+    padding:10px 10px 10px 12px;
+    width:300px;
+    max-width:calc(100vw - 24px);
+    box-shadow:0 8px 28px rgba(0,0,0,0.5),0 2px 6px rgba(0,0,0,0.3);
+    display:flex;align-items:flex-end;gap:6px;
+    z-index:${PROMPT_BOX_Z};
+    animation:grab-prompt-in 140ms cubic-bezier(0.22,1,0.36,1);
+  }
+  @keyframes grab-prompt-in{from{opacity:0;transform:scale(0.93) translateY(4px)}to{opacity:1;transform:scale(1) translateY(0)}}
+  .grab-prompt-input{
+    flex:1;
+    background:transparent;
+    border:none;outline:none;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    font-size:13px;
+    line-height:1.5;
+    color:#f4f4f5;
+    caret-color:#d239c0;
+    resize:none;
+    overflow:hidden;
+    min-height:20px;
+    max-height:120px;
+  }
+  .grab-prompt-input::placeholder{color:#52525b}
+  .grab-prompt-send{
+    flex-shrink:0;
+    width:28px;height:28px;
+    border:none;border-radius:7px;
+    background:rgb(210,57,192);
+    color:#fff;
+    cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:background 100ms, opacity 100ms, transform 80ms;
+    padding:0;
+  }
+  .grab-prompt-send:hover{background:rgb(190,40,172)}
+  .grab-prompt-send:active{transform:scale(0.92)}
+  .grab-prompt-send:disabled{opacity:0.3;cursor:default;transform:none}
+  .grab-prompt-send svg{width:14px;height:14px;flex-shrink:0}
+`;
+
+const ICON_SEND = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8H3M9 4l4 4-4 4"/></svg>`;
+
+let promptBoxElement: HTMLDivElement | null = null;
+
+const destroyPromptBox = (): void => {
+  if (promptBoxElement) { promptBoxElement.remove(); promptBoxElement = null; }
+};
+
+const anchorPosition = (rect: DOMRect, boxW = 300, boxH = 54): { x: number; y: number } => {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const GAP = 8;
+
+  // Prefer below the element, aligned to its left edge
+  let x = rect.left;
+  let y = rect.bottom + GAP;
+
+  // If it overflows below the viewport, place above
+  if (y + boxH > vh - GAP) y = rect.top - boxH - GAP;
+
+  // Clamp horizontally
+  x = Math.max(GAP, Math.min(x, vw - boxW - GAP));
+  // Clamp vertically
+  y = Math.max(GAP, y);
+
+  return { x, y };
+};
+
+const showPromptBox = (element: Element): void => {
+  destroyPromptBox();
+
+  const host = document.createElement("div");
+  host.setAttribute("data-ui-context", "");
+  const shadow = host.attachShadow({ mode: "open" });
+
+  const styleEl = document.createElement("style");
+  styleEl.textContent = PROMPT_BOX_STYLES;
+
+  const box = document.createElement("div");
+  box.className = "grab-prompt";
+
+  const rect = element.getBoundingClientRect();
+  const { x, y } = anchorPosition(rect);
+  box.style.left = `${x}px`;
+  box.style.top = `${y}px`;
+
+  const input = document.createElement("textarea");
+  input.className = "grab-prompt-input";
+  input.placeholder = "What do you want to change?";
+  input.rows = 1;
+
+  // Auto-grow
+  const autoGrow = (): void => {
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
+  };
+  input.addEventListener("input", autoGrow);
+
+  const sendBtn = document.createElement("button");
+  sendBtn.className = "grab-prompt-send";
+  sendBtn.innerHTML = ICON_SEND;
+  sendBtn.disabled = true;
+  sendBtn.title = "Generate prompt (Enter)";
+
+  const doConfirm = (): void => {
+    const userRequest = input.value.trim();
+    if (!userRequest) return;
+    const text = buildPrompt(element, userRequest);
+    const ok = copyToClipboard(text);
+    destroyPromptBox();
+    showOverlay(element);
+    flashOverlay(ok);
+  };
+
+  input.addEventListener("input", () => {
+    sendBtn.disabled = input.value.trim().length === 0;
+  });
+
+  input.addEventListener("keydown", (e: KeyboardEvent) => {
+    e.stopPropagation(); // don't let Alt/Escape bubble to grab handlers
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      doConfirm();
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      destroyPromptBox();
+      hideOverlay();
+    }
+  });
+
+  sendBtn.addEventListener("mousedown", (e) => e.preventDefault());
+  sendBtn.addEventListener("click", (e) => {
+    e.preventDefault(); e.stopPropagation();
+    doConfirm();
+  });
+
+  box.appendChild(input);
+  box.appendChild(sendBtn);
+  shadow.appendChild(styleEl);
+  shadow.appendChild(box);
+
+  promptBoxElement = host as HTMLDivElement;
+  document.body.appendChild(promptBoxElement);
+
+  requestAnimationFrame(() => input.focus());
 };
 
 // ---------------------------------------------------------------------------
@@ -182,7 +406,7 @@ interface MenuItem {
 
 const createMenuEl = (x: number, y: number, items: MenuItem[]): HTMLDivElement => {
   const host = document.createElement("div");
-  host.setAttribute("data-grab", "");
+  host.setAttribute("data-ui-context", "");
 
   const shadow = host.attachShadow({ mode: "open" });
 
@@ -269,17 +493,16 @@ const showMenu = (element: Element, clickX: number, clickY: number): void => {
   const items: MenuItem[] = [
     {
       icon: ICON_PROMPT,
-      label: "Gerar prompt",
+      label: "Generate prompt",
       action: () => {
-        const text = buildPrompt(element);
-        const ok = copyToClipboard(text);
-        flashOverlay(ok);
         destroyMenu();
+        showOverlay(element);
+        showPromptBox(element);
       },
     },
     {
       icon: ICON_HTML,
-      label: "Copiar HTML",
+      label: "Copy HTML",
       action: () => {
         const ok = copyToClipboard(buildHtml(element));
         flashOverlay(ok);
@@ -289,7 +512,7 @@ const showMenu = (element: Element, clickX: number, clickY: number): void => {
     },
     {
       icon: ICON_STYLE,
-      label: "Copiar estilos",
+      label: "Copy styles",
       action: () => {
         const css = buildCss(element);
         const ok = copyToClipboard(css || "/* no custom styles */");
@@ -300,7 +523,7 @@ const showMenu = (element: Element, clickX: number, clickY: number): void => {
     },
     {
       icon: ICON_VIEW,
-      label: "Visualizar estilos",
+      label: "View styles",
       action: () => {
         destroyMenu();
         showStylePanel(element);
@@ -426,7 +649,7 @@ const showStylePanel = (element: Element): void => {
   destroyPanel();
 
   const host = document.createElement("div");
-  host.setAttribute("data-grab", "");
+  host.setAttribute("data-ui-context", "");
   const shadow = host.attachShadow({ mode: "open" });
 
   const styleEl = document.createElement("style");
@@ -441,7 +664,7 @@ const showStylePanel = (element: Element): void => {
 
   const titleEl = document.createElement("span");
   titleEl.className = "grab-panel-title";
-  titleEl.textContent = "Estilos";
+  titleEl.textContent = "Styles";
 
   const tagEl = document.createElement("span");
   tagEl.className = "grab-panel-tag";
@@ -459,7 +682,7 @@ const showStylePanel = (element: Element): void => {
   const copyBtn = document.createElement("button");
   copyBtn.className = "grab-panel-btn";
   copyBtn.innerHTML = ICON_COPY_BTN;
-  copyBtn.title = "Copiar estilos";
+  copyBtn.title = "Copy styles";
   copyBtn.addEventListener("click", () => {
     const css = buildCss(element);
     copyToClipboard(css || "/* no custom styles */");
@@ -470,7 +693,7 @@ const showStylePanel = (element: Element): void => {
   const closeBtn = document.createElement("button");
   closeBtn.className = "grab-panel-btn";
   closeBtn.innerHTML = ICON_CLOSE_BTN;
-  closeBtn.title = "Fechar";
+  closeBtn.title = "Close";
   closeBtn.addEventListener("click", () => {
     destroyPanel();
     hideOverlay();
@@ -512,13 +735,13 @@ const showStylePanel = (element: Element): void => {
 
   const cssTitle = document.createElement("div");
   cssTitle.className = "grab-section-title";
-  cssTitle.textContent = "Computed (non-default)";
+  cssTitle.textContent = "Computed styles (non-default)";
   body.appendChild(cssTitle);
 
   if (lines.length === 0) {
     const empty = document.createElement("div");
     empty.className = "grab-empty";
-    empty.textContent = "Nenhum estilo customizado encontrado";
+    empty.textContent = "No custom styles found";
     body.appendChild(empty);
   } else {
     lines.forEach((line) => {
@@ -622,6 +845,7 @@ const handleClick = (event: MouseEvent): void => {
 
 const handleKeyDown = (event: KeyboardEvent): void => {
   if (event.key === "Escape") {
+    if (promptBoxElement) { destroyPromptBox(); hideOverlay(); return; }
     if (menuElement) { destroyMenu(); hideOverlay(); return; }
     if (panelElement) { destroyPanel(); hideOverlay(); return; }
   }
@@ -654,10 +878,11 @@ const handleScroll = (): void => {
 // ---------------------------------------------------------------------------
 
 window.addEventListener("message", (event: MessageEvent) => {
-  if (event.data?.type === "__GRAB_EXTENSION_TOGGLE__") {
+  if (event.data?.type === "__UI_CONTEXT_TOGGLE__") {
     grabState.isEnabled = Boolean(event.data.enabled);
     if (!grabState.isEnabled) {
       deactivate();
+      destroyPromptBox();
       destroyMenu();
       destroyPanel();
     }
@@ -673,7 +898,7 @@ const queryInitialState = (): Promise<boolean> =>
     const timeout = setTimeout(() => resolve(true), STATE_QUERY_TIMEOUT_MS);
 
     const handler = (event: MessageEvent) => {
-      if (event.data?.type === "__GRAB_STATE_RESPONSE__") {
+      if (event.data?.type === "__UI_CONTEXT_STATE_RESPONSE__") {
         clearTimeout(timeout);
         window.removeEventListener("message", handler);
         resolve(Boolean(event.data.enabled ?? true));
@@ -681,7 +906,7 @@ const queryInitialState = (): Promise<boolean> =>
     };
 
     window.addEventListener("message", handler);
-    window.postMessage({ type: "__GRAB_QUERY_STATE__" }, "*");
+    window.postMessage({ type: "__UI_CONTEXT_QUERY_STATE__" }, "*");
   });
 
 const startup = async (): Promise<void> => {

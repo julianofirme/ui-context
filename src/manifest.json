@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Grab",
+  "name": "UI Context",
   "version": "0.1.0",
   "description": "Select any element on any website and copy its context for your coding agent",
   "icons": {
@@ -10,7 +10,7 @@
     "128": "assets/icons/icon-128.png"
   },
   "action": {
-    "default_title": "Grab (Active)",
+    "default_title": "UI Context (Active)",
     "default_icon": {
       "16": "assets/icons/icon-16.png",
       "32": "assets/icons/icon-32.png",

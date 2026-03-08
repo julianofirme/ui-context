@@ -5,15 +5,15 @@ import {
   DEV_TOOLS_OVERLAY_Z_INDEX_THRESHOLD,
 } from "../constants.js";
 
-const GRAB_ATTRIBUTE = "data-grab";
-const USER_IGNORE_ATTRIBUTE = "data-grab-ignore";
+const UI_CONTEXT_ATTRIBUTE = "data-ui-context";
+const USER_IGNORE_ATTRIBUTE = "data-ui-context-ignore";
 
-const isGrabOwnElement = (element: Element): boolean => {
-  if (element.hasAttribute(GRAB_ATTRIBUTE)) return true;
+const isUiContextOwnElement = (element: Element): boolean => {
+  if (element.hasAttribute(UI_CONTEXT_ATTRIBUTE)) return true;
   const rootNode = element.getRootNode();
   return (
     rootNode instanceof ShadowRoot &&
-    rootNode.host.hasAttribute(GRAB_ATTRIBUTE)
+    rootNode.host.hasAttribute(UI_CONTEXT_ATTRIBUTE)
   );
 };
 
@@ -86,7 +86,7 @@ export const clearVisibilityCache = (): void => {
 
 export const isValidElement = (element: Element): boolean => {
   if (isRootOrBody(element)) return false;
-  if (isGrabOwnElement(element)) return false;
+  if (isUiContextOwnElement(element)) return false;
   if (isUserIgnoredElement(element)) return false;
 
   const now = performance.now();

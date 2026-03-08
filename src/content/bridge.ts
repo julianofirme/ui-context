@@ -1,17 +1,17 @@
 chrome.storage.onChanged.addListener((changes) => {
-  if (changes.grab_enabled) {
-    const newEnabled = changes.grab_enabled.newValue ?? true;
+  if (changes.ui_context_enabled) {
+    const newEnabled = changes.ui_context_enabled.newValue ?? true;
     window.postMessage(
-      { type: "__GRAB_EXTENSION_TOGGLE__", enabled: newEnabled },
+      { type: "__UI_CONTEXT_TOGGLE__", enabled: newEnabled },
       "*",
     );
   }
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message.type === "GRAB_TOGGLE") {
+  if (message.type === "UI_CONTEXT_TOGGLE") {
     window.postMessage(
-      { type: "__GRAB_EXTENSION_TOGGLE__", enabled: message.enabled },
+      { type: "__UI_CONTEXT_TOGGLE__", enabled: message.enabled },
       "*",
     );
     sendResponse({ success: true });
@@ -20,12 +20,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 });
 
 window.addEventListener("message", (event) => {
-  if (event.data?.type === "__GRAB_QUERY_STATE__") {
-    chrome.storage.local.get(["grab_enabled"], (result) => {
+  if (event.data?.type === "__UI_CONTEXT_QUERY_STATE__") {
+    chrome.storage.local.get(["ui_context_enabled"], (result) => {
       window.postMessage(
         {
-          type: "__GRAB_STATE_RESPONSE__",
-          enabled: result.grab_enabled ?? true,
+          type: "__UI_CONTEXT_STATE_RESPONSE__",
+          enabled: result.ui_context_enabled ?? true,
         },
         "*",
       );

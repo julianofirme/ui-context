@@ -1,4 +1,4 @@
-export const STORAGE_KEY_ENABLED = "grab_enabled";
+export const STORAGE_KEY_ENABLED = "ui_context_enabled";
 
 export const ACTIVATION_KEY = "Alt";
 

@@ -13,7 +13,7 @@ const updateActionIcon = async (
   tabId: number,
   enabled: boolean,
 ): Promise<void> => {
-  const title = enabled ? "Grab (Active)" : "Grab (Inactive)";
+  const title = enabled ? "UI Context (Active)" : "UI Context (Inactive)";
   const badgeText = enabled ? "" : "OFF";
 
   await chrome.action.setTitle({ tabId, title });
@@ -37,7 +37,7 @@ chrome.action.onClicked.addListener(async (tab) => {
     await updateActionIcon(otherTab.id, newEnabled);
     try {
       await chrome.tabs.sendMessage(otherTab.id, {
-        type: "GRAB_TOGGLE",
+        type: "UI_CONTEXT_TOGGLE",
         enabled: newEnabled,
       });
     } catch {
