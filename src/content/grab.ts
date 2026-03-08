@@ -32,6 +32,8 @@ const grabState: GrabState = {
 // ---------------------------------------------------------------------------
 
 let overlayElement: HTMLDivElement | null = null;
+let tooltipElement: HTMLDivElement | null = null;
+let cursorStyleElement: HTMLStyleElement | null = null;
 
 const ensureOverlay = (): HTMLDivElement => {
   if (overlayElement) return overlayElement;
@@ -64,6 +66,75 @@ const showOverlay = (element: Element): void => {
 
 const hideOverlay = (): void => {
   if (overlayElement) overlayElement.style.display = "none";
+  if (tooltipElement) tooltipElement.style.display = "none";
+};
+
+// ---------------------------------------------------------------------------
+// Tooltip
+// ---------------------------------------------------------------------------
+
+const TOOLTIP_Z = HIGHLIGHT_Z_INDEX + 1;
+
+const ensureTooltip = (): HTMLDivElement => {
+  if (tooltipElement) return tooltipElement;
+  tooltipElement = document.createElement("div");
+  tooltipElement.setAttribute("data-ui-context", "");
+  tooltipElement.style.cssText = [
+    "position: fixed",
+    "pointer-events: none",
+    `z-index: ${TOOLTIP_Z}`,
+    "display: none",
+    "background: #ffffff",
+    "color: #111111",
+    "font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    "font-size: 12px",
+    "font-weight: 500",
+    "line-height: 1",
+    "padding: 5px 8px",
+    "border-radius: 6px",
+    "box-shadow: 0 2px 8px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06)",
+    "white-space: nowrap",
+    "max-width: 280px",
+    "overflow: hidden",
+    "text-overflow: ellipsis",
+  ].join(";");
+  document.body.appendChild(tooltipElement);
+  return tooltipElement;
+};
+
+const getTooltipLabel = (element: Element): string => {
+  const tag = element.tagName.toLowerCase();
+  const classes = element.getAttribute("class")
+    ?.trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((c) => `.${c}`)
+    .join("") ?? "";
+  return `${tag}${classes}`;
+};
+
+const showTooltip = (element: Element, mouseX: number, mouseY: number): void => {
+  const tooltip = ensureTooltip();
+  tooltip.textContent = getTooltipLabel(element);
+  tooltip.style.display = "block";
+
+  // Position below-right of cursor, clamped to viewport
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const tw = tooltip.offsetWidth || 160;
+  const th = tooltip.offsetHeight || 24;
+  const OFFSET_X = 0;
+  const OFFSET_Y = 10;
+
+  const x = Math.min(mouseX + OFFSET_X, vw - tw - 8);
+  const y = Math.min(mouseY + OFFSET_Y, vh - th - 8);
+
+  tooltip.style.left = `${Math.max(8, x)}px`;
+  tooltip.style.top = `${Math.max(8, y)}px`;
+};
+
+const destroyTooltip = (): void => {
+  if (tooltipElement) { tooltipElement.remove(); tooltipElement = null; }
 };
 
 // ---------------------------------------------------------------------------
@@ -795,7 +866,11 @@ const showStylePanel = (element: Element): void => {
 const activate = (): void => {
   if (grabState.isActive) return;
   grabState.isActive = true;
-  document.body.style.cursor = "crosshair";
+  // Force crosshair on every element so pages with cursor:pointer can't override it
+  cursorStyleElement = document.createElement("style");
+  cursorStyleElement.setAttribute("data-ui-context", "");
+  cursorStyleElement.textContent = "*,*::before,*::after{cursor:crosshair!important}";
+  document.head.appendChild(cursorStyleElement);
 };
 
 const deactivate = (): void => {
@@ -803,8 +878,9 @@ const deactivate = (): void => {
   grabState.isActive = false;
   grabState.hoveredElement = null;
   hideOverlay();
+  destroyTooltip();
   clearPositionCache();
-  document.body.style.cursor = "";
+  if (cursorStyleElement) { cursorStyleElement.remove(); cursorStyleElement = null; }
 };
 
 // ---------------------------------------------------------------------------
@@ -818,8 +894,12 @@ const handleMouseMove = (event: MouseEvent): void => {
   const element = getElementAtPosition(event.clientX, event.clientY);
   grabState.hoveredElement = element;
 
-  if (element) showOverlay(element);
-  else hideOverlay();
+  if (element) {
+    showOverlay(element);
+    showTooltip(element, event.clientX, event.clientY);
+  } else {
+    hideOverlay();
+  }
 };
 
 const handleClick = (event: MouseEvent): void => {
