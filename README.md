@@ -2,13 +2,13 @@
 
 A Chrome extension that lets you inspect any DOM element and instantly copy structured context for your AI coding agent.
 
-Hold `Alt`, hover over any element, click — and get a fully-formed prompt, raw HTML, or computed styles on your clipboard.
+Hold `Alt` (or `Option` in Mac), hover over any element, click — and get a fully-formed prompt, raw HTML, or computed styles on your clipboard.
 
 ---
 
 ## What it does
 
-1. **Hold `Alt`** on any webpage — the cursor switches to a crosshair and element hover mode activates.
+1. **Hold `Alt` (or `Option` in Mac)** on any webpage — the cursor switches to a crosshair and element hover mode activates.
 2. **Hover** over any element — a highlight overlay appears with a tooltip showing the element's tag and classes.
 3. **Click** to open a context menu with four actions:
 
